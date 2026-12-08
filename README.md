@@ -14,9 +14,9 @@ Coal quality is conventionally assessed through laboratory proximate analysis of
 
 The pipeline has three stages:
 
-1. **Seismic-to-well tie** — a synthetic seismogram is generated from well-log-derived acoustic impedance and compared against the real trace extracted from the SEG-Y volume at the borehole location. A learned (CNN) branch is trained to reproduce this physics-based tie, validating that the network has implicitly learned the wavelet/reflectivity relationship without explicit physical supervision (`notebooks/01_seismic_to_well_tie.ipynb`).
-2. **Multimodal architecture search** — a well-log MLP branch and a seismic CNN branch are fused and compared across model families (linear regression, Random Forest, XGBoost, 1D-CNN, hybrid CNN-LSTM) for predicting the proximate parameters (ash, moisture, volatile matter, fixed carbon) and GCV (`notebooks/02_multimodal_gcv_model_v1.ipynb`, `03_multimodal_gcv_model_v2.ipynb`).
-3. **Final GCV prediction pipeline** — data cleaning, multimodal dataset construction, training, and evaluation for the selected architecture, reported against held-out well data (`notebooks/04_coal_quality_gcv_prediction.ipynb`).
+1. **Seismic-to-well tie** — a synthetic seismogram is generated from well-log-derived acoustic impedance and compared against the real trace extracted from the SEG-Y volume at the borehole location. A learned (CNN) branch is trained to reproduce this physics-based tie, validating that the network has implicitly learned the wavelet/reflectivity relationship without explicit physical supervision (`Task_1/seismictowelltie.ipynb`).
+2. **Multimodal architecture search** — a well-log MLP branch and a seismic CNN branch are fused and compared across model families (linear regression, Random Forest, XGBoost, 1D-CNN, hybrid CNN-LSTM) for predicting the proximate parameters (ash, moisture, volatile matter, fixed carbon) and GCV (`Task_1/multi_model.ipynb`).
+3. **Final GCV prediction pipeline** — data cleaning, multimodal dataset construction, training, and evaluation for the selected architecture, reported against held-out well data (`Task_1/file.ipynb` for the physics-informed model, `Task_1/hhhh.ipynb` for the DL + physics fusion).
 
 ## Notebook outputs
 
@@ -44,7 +44,7 @@ Figures below are saved outputs from the working notebooks in `Task_1/`, copied 
 |---|---|
 | ![Final train/test loss](results/figures/final_train_test_loss.png) | ![Well-22 correlation heatmap](results/figures/well22_correlation_heatmap.png) |
 
-The Results table below uses the figures reported in `docs/Bhoomathon_Report.pdf`. The MAE values printed in the notebooks above come from different runs and do not match that table.
+The Results table below uses the figures reported in the Bhoomathon 2026 technical report, which is not included in this repository. The MAE values printed in the notebooks above come from different runs and do not match that table.
 
 ## Results
 
@@ -62,34 +62,52 @@ Cross-validated performance on the held-out test well (Well-22) for GCV predicti
 - The learned seismic branch achieves a normalized cross-correlation of 0.81 with the real seismic trace, versus 0.84 for the physics-based synthetic — within 3.6% of classical wavelet-based well ties.
 - Fusing well-log predictions with 3D seismic acoustic impedance via co-kriging reduces interwell kriging variance by 28% relative to borehole-only interpolation.
 
-Full methodology, statistical analysis, and discussion of limitations are documented in [`docs/Bhoomathon_Report.pdf`](docs/Bhoomathon_Report.pdf).
+Full methodology, statistical analysis, and discussion of limitations are in the Bhoomathon 2026 technical report (not included here). The follow-up research code is documented in [`paper_work/README.md`](paper_work/README.md).
 
 ## Repository structure
 
 ```
 GeoFusion/
-├── notebooks/
-│   ├── 01_seismic_to_well_tie.ipynb        # physics-based vs. learned well-to-seismic tie
-│   ├── 02_multimodal_gcv_model_v1.ipynb    # architecture comparison, variant 1
-│   ├── 03_multimodal_gcv_model_v2.ipynb    # architecture comparison, variant 2
-│   └── 04_coal_quality_gcv_prediction.ipynb# final multimodal training + evaluation pipeline
-├── results/                                 # figures and prediction/correlation outputs
-├── docs/
-│   └── Bhoomathon_Report.pdf                # full technical report
-├── requirements.txt
-└── LICENSE
+├── Task_1/                                  # hackathon notebooks and derived outputs
+│   ├── seismictowelltie.ipynb               # physics-based vs. learned well-to-seismic tie
+│   ├── multi_model.ipynb                    # multimodal GCV model (log branch + seismic branch)
+│   ├── file.ipynb                           # physics-informed vs. DL GCV prediction
+│   ├── hhhh.ipynb                           # DL + physics fusion prediction
+│   ├── regression.ipynb                     # regression experiments (file is empty in this repo)
+│   ├── clean_coal_dataset.csv               # cleaned coal-quality dataset
+│   ├── coal_quality_predictions.csv         # model predictions
+│   ├── correlation_matrix.xlsx              # log / quality correlation matrix
+│   ├── well22_correlation_matrix.xlsx       # Well-22 correlation matrix
+│   └── well_tie_correlation.xlsx            # well-tie correlation values
+├── results/figures/                         # figures saved from the Task_1 notebooks
+├── paper_work/                              # follow-up research code: GeoFusionNet (own README)
+│   ├── src/geofusionnet/                    # data pipeline, models, losses, train/evaluate
+│   ├── notebooks/                           # well-tie demo and real-data validation
+│   ├── configs/default.yaml
+│   ├── scripts/inspect_data.py
+│   └── requirements.txt
+├── .gitignore
+├── LICENSE
+└── README.md
 ```
+
+## `paper_work/` — GeoFusionNet
+
+`paper_work/` holds a separate, package-style implementation (`geofusionnet`) of a multimodal seismic-to-well-tie model: a Seismic Transformer fused with a Well-Log Temporal Transformer through cross-attention, trained with multi-task heads (Vp, density, P-impedance) and a physics-informed consistency loss `P-impedance = density × Vp`. It uses real checkshot surveys for depth-to-time calibration and well-top stratigraphy as an extra input. See [`paper_work/README.md`](paper_work/README.md) for the architecture, data pipeline, corrections to the original task spec, and run instructions.
 
 ## Data availability
 
-The wireline logs (LAS, checkshot, lab-calibrated Excel files) and 3D SEG-Y seismic volumes used in this project were provided by the IAMG-IITB Student Chapter as part of the Bhoomathon 2026 dataset and are **not redistributed in this repository**. Notebooks expect the original directory layout under a sibling `../data/BHOOMATHON_data/` folder (`Wells/`, `Seismic/PSDM/`, `Seismic/PSTM/`); paths in the notebooks are relative placeholders and will need to point at your own copy of the dataset to re-run end to end. Derived, non-proprietary outputs (correlation matrices, predictions, figures) are included under `results/`.
+The wireline logs (LAS, checkshot, lab-calibrated Excel files) and 3D SEG-Y seismic volumes used in this project were provided by the IAMG-IITB Student Chapter as part of the Bhoomathon 2026 dataset and are **not redistributed in this repository**. Notebooks expect the original directory layout under a sibling `../data/BHOOMATHON_data/` folder (`Wells/`, `Seismic/PSDM/`, `Seismic/PSTM/`); paths in the notebooks are relative placeholders and will need to point at your own copy of the dataset to re-run end to end. Derived, non-proprietary outputs (correlation matrices, predictions, figures) are included under `Task_1/` and `results/figures/`.
 
 ## Running the notebooks
 
 ```bash
-pip install -r requirements.txt
-jupyter lab notebooks/
+pip install -r paper_work/requirements.txt
+jupyter lab Task_1/                 # hackathon notebooks
+jupyter lab paper_work/notebooks/   # GeoFusionNet demos
 ```
+
+The `Task_1/` notebooks have no separate requirements file. `paper_work/requirements.txt` (PyTorch, NumPy, pandas, SciPy, scikit-learn, Matplotlib, segyio, lasio, PyYAML) covers most of what they need. Install `xgboost` and `openpyxl` as well if a notebook asks for them.
 
 ## Team
 
